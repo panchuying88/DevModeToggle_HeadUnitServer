@@ -1,0 +1,38 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unzip project
+        run: |
+          ZIP_FILE=$(ls *.zip | head -n 1)
+          echo "Found zip: $ZIP_FILE"
+          unzip -o "$ZIP_FILE" -d unpacked
+          APP_DIR=$(dirname "$(find unpacked -name 'settings.gradle.kts' | head -n 1)")
+          echo "APP_DIR=$APP_DIR" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Build Debug APK
+        run: gradle -p "$APP_DIR" assembleDebug --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DevModeToggle-v1.2-debug-apk
+          path: ${{ env.APP_DIR }}/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
